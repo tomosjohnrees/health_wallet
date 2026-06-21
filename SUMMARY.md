@@ -385,3 +385,54 @@ dropped so the skip is never silent.
   ones, counted in `observations_skipped`, and listed once in `skipped_codes`.
 - Model: `known_code?` recognition, the new defaults, and `complete!` recording
   `observations_skipped` / `skipped_codes`.
+
+## Fixed the broken file upload and guarded it with a system test
+
+Uploading a file through the web form failed in two ways. First it reported
+"Please choose a file to upload." even when a file was selected; once that was
+fixed, saving the import raised `Encoding::UndefinedConversionError`. Both are
+now fixed and covered by a browser-driven system test that reproduces each
+regression if reintroduced.
+
+### Upload form was not multipart
+
+- The `new` form built its file field with `file_field_tag` (a standalone tag,
+  not the form builder), so Rails could not auto-detect the file input and the
+  form submitted as `application/x-www-form-urlencoded`. In that encoding the
+  browser never sends the file's contents, so `params[:file]` arrived empty,
+  `content` stayed blank, and the `file_must_be_present` validation fired.
+- Adding `multipart: true` to `form_with` renders
+  `enctype="multipart/form-data"`, so the file bytes are uploaded and
+  `params[:file]` arrives as an `ActionDispatch::Http::UploadedFile`.
+
+### Uploaded content was tagged as binary
+
+- `ActionDispatch::Http::UploadedFile#read` returns bytes tagged `ASCII-8BIT`.
+  Persisting that string to BSON requires UTF-8, and transcoding a raw `\xC2`
+  byte from `ASCII-8BIT` to `UTF-8` is undefined, so `@import.save` raised
+  `Encoding::UndefinedConversionError`.
+- `LabResultImport#file=` now applies `force_encoding(Encoding::UTF_8)`, which
+  relabels the already-UTF-8 bytes without transcoding them, so multi-byte
+  sequences (e.g. `°`) are stored correctly.
+
+### System test
+
+- `test/system/lab_result_imports_test.rb` drives a real headless browser:
+  it visits the form, attaches a fixture, uploads, runs the enqueued
+  `LabResultImportJob`, and asserts the show page reaches "Completed" with two
+  observations imported. Assertions read user-visible text and the description
+  list's term/value relationship rather than CSS classes.
+- `test/fixtures/files/sample_hl7_utf8.txt` deliberately contains a non-ASCII
+  byte (`°` in `°C`) so the binary-encoding path is exercised; both LOINC codes
+  it uses are on the allow-list, so the import completes cleanly.
+- The existing controller test missed both bugs because `fixture_file_upload`
+  posts a hand-built multipart request, bypassing the rendered form.
+
+### Test infrastructure
+
+- `Dockerfile.dev` installs `chromium` and `chromium-driver`; the slim Ruby
+  image had no browser, so `bin/rails test:system` (run in CI) was previously
+  vacuous.
+- `test/application_system_test_case.rb` points Selenium at `/usr/bin/chromium`
+  and adds `--no-sandbox`, `--disable-dev-shm-usage`, and `--disable-gpu`, which
+  headless Chrome needs to run as root inside the container.

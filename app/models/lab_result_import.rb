@@ -23,7 +23,7 @@ class LabResultImport
     return if upload.blank?
 
     self.original_filename = upload.original_filename
-    self.content = upload.read
+    self.content = upload.read.force_encoding(Encoding::UTF_8)
   end
 
   STATUSES.each do |state|

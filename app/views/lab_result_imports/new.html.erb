@@ -14,7 +14,7 @@
     </div>
   <% end %>
 
-  <%= form_with url: lab_result_imports_path, method: :post, class: "imports-form" do %>
+  <%= form_with url: lab_result_imports_path, method: :post, multipart: true, class: "imports-form" do %>
     <div class="form-field">
       <%= label_tag :file, "Lab result file" %>
       <%= file_field_tag :file, accept: ".txt,.hl7,text/plain" %>
