@@ -256,3 +256,100 @@ no importer change.
   `file_format` raising `UnsupportedFormat`.
 - The HL7 parser tests moved to `test/services/lab_result_parser/hl7_test.rb`
   (`LabResultParser::Hl7`), with no change to the scenarios covered.
+
+## Fixed flaky parallel tests by isolating Mongo databases per worker
+
+`make test` was failing intermittently with `nil` records, inflated counts, and
+spurious `404`s. The cause was a parallel-testing data race: `test_helper.rb`
+runs `parallelize(workers: :number_of_processors)`, but every worker process
+shared the single `health_wallet_test` Mongo database. Active Record gives each
+worker its own database automatically — Mongoid does not — so one worker's
+`Mongoid.purge!` (run in `setup` before each test) wiped data another worker had
+just written.
+
+The fix gives each worker its own database in `test/test_helper.rb`:
+
+```ruby
+parallelize_setup do |worker|
+  config = Mongoid.clients[:default]
+  Mongoid::Config.override_database("#{config[:database]}_#{worker}")
+end
+```
+
+Each forked worker now talks to `health_wallet_test_0`, `_1`, etc., so a
+`purge!` in one worker can never affect another's data. The importer and
+controller code were correct as-is.
+
+## Added web UI for lab result imports (CRUD pages)
+
+The HL7 import feature previously had a model, job, importer, and parser but no
+way to drive it from the browser. Added a `lab_result_imports` resource so users
+can upload files and track import status.
+
+### Routes
+
+```ruby
+resources :lab_result_imports, only: [ :index, :new, :create, :show ]
+```
+
+Read + create only — there is intentionally no edit/destroy, since an import is a
+fire-and-forget record of an upload.
+
+### Controller (`app/controllers/lab_result_imports_controller.rb`)
+
+- `index` — all imports, newest first.
+- `new` / `create` — `create` builds a `LabResultImport` from the uploaded file,
+  and on success enqueues `LabResultImportJob` (the existing background job) and
+  redirects to the import. On failure it re-renders the form with `422`.
+- `show` — a single import's status and result counts.
+
+The controller is deliberately skinny — it builds the model, branches on `save`,
+and enqueues the job. All file handling and validation live in the model.
+
+### Views (`app/views/lab_result_imports/`)
+
+- `index` — a table of imports with a colored status badge
+  (pending / processing / completed / failed) and the patients / assessments /
+  observations counts.
+- `new` — a file upload form with a format hint and error display.
+- `show` — status badge, failure message when failed, and a summary grid of
+  counts. It **auto-refreshes every 2s while the import is pending/processing**
+  (via a `<meta http-equiv="refresh">` in `:head`) so the user sees the
+  background job's progress, then stops once the import is completed or failed.
+
+A `lab_result_imports.css` stylesheet (using the existing design tokens) was
+added and linked in the layout, and an "Import Lab Results" link was added to the
+home page.
+
+### Model owns file handling and validation
+
+Rather than have the controller pull `original_filename`/`content` off the
+uploaded file and hand-roll an error, `LabResultImport` does it:
+
+```ruby
+validate :file_must_be_present
+
+def file=(upload)
+  return if upload.blank?
+  self.original_filename = upload.original_filename
+  self.content = upload.read
+end
+
+private
+
+def file_must_be_present
+  errors.add(:base, "Please choose a file to upload.") if content.blank?
+end
+```
+
+The controller just passes `file: params[:file]` to `new`. The error is added to
+`:base` so the form shows a clean "Please choose a file to upload." with no
+attribute-name prefix.
+
+### Tests
+
+- `test/controllers/lab_result_imports_controller_test.rb` covers index, new,
+  create (asserting the file is stored and `LabResultImportJob` is enqueued),
+  create-without-a-file re-rendering the form with `422`, and show.
+- `test/fixtures/files/sample_hl7.txt` is the upload fixture, exercised via
+  `fixture_file_upload`.

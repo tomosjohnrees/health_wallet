@@ -1,0 +1,45 @@
+<% unless @import.completed? || @import.failed? %>
+  <% content_for :head do %>
+    <meta http-equiv="refresh" content="2">
+  <% end %>
+<% end %>
+
+<div class="imports-container">
+  <div class="imports-header">
+    <%= link_to "← Back to Imports", lab_result_imports_path, class: "back-link" %>
+  </div>
+
+  <h1><%= @import.original_filename.presence || "Import" %></h1>
+
+  <div class="import-status">
+    <span class="status-badge status-<%= @import.status %>"><%= @import.status %></span>
+    <% unless @import.completed? || @import.failed? %>
+      <span class="status-note">This page refreshes automatically while the import runs.</span>
+    <% end %>
+  </div>
+
+  <% if @import.failed? %>
+    <div class="imports-errors">
+      <p><%= @import.error_message %></p>
+    </div>
+  <% end %>
+
+  <dl class="import-summary">
+    <div>
+      <dt>Patients imported</dt>
+      <dd><%= @import.patients_imported %></dd>
+    </div>
+    <div>
+      <dt>Assessments imported</dt>
+      <dd><%= @import.assessments_imported %></dd>
+    </div>
+    <div>
+      <dt>Observations imported</dt>
+      <dd><%= @import.observations_imported %></dd>
+    </div>
+    <div>
+      <dt>Uploaded</dt>
+      <dd><%= @import.created_at.strftime("%Y-%m-%d %H:%M") %></dd>
+    </div>
+  </dl>
+</div>

@@ -1,0 +1,35 @@
+<div class="imports-container">
+  <div class="imports-header">
+    <h1>Lab Result Imports</h1>
+    <%= link_to "Upload file", new_lab_result_import_path, class: "imports-button" %>
+  </div>
+
+  <% if @imports.any? %>
+    <table class="imports-table">
+      <thead>
+        <tr>
+          <th>File</th>
+          <th>Status</th>
+          <th>Patients</th>
+          <th>Assessments</th>
+          <th>Observations</th>
+          <th>Uploaded</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @imports.each do |import| %>
+          <tr>
+            <td><%= link_to import.original_filename.presence || "(no name)", lab_result_import_path(import), class: "import-link" %></td>
+            <td><span class="status-badge status-<%= import.status %>"><%= import.status %></span></td>
+            <td><%= import.patients_imported %></td>
+            <td><%= import.assessments_imported %></td>
+            <td><%= import.observations_imported %></td>
+            <td><%= import.created_at.strftime("%Y-%m-%d %H:%M") %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <div class="imports-empty">No imports yet. Upload a lab result file to get started.</div>
+  <% end %>
+</div>

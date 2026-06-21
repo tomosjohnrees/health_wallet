@@ -15,6 +15,14 @@ class LabResultImport
   field :observations_imported, type: Integer, default: 0
 
   validates :status, inclusion: { in: STATUSES }
+  validate :file_must_be_present
+
+  def file=(upload)
+    return if upload.blank?
+
+    self.original_filename = upload.original_filename
+    self.content = upload.read
+  end
 
   STATUSES.each do |state|
     define_method("#{state}?") { status == state }
@@ -36,5 +44,11 @@ class LabResultImport
 
   def fail!(message)
     update!(status: "failed", error_message: message)
+  end
+
+  private
+
+  def file_must_be_present
+    errors.add(:base, "Please choose a file to upload.") if content.blank?
   end
 end
