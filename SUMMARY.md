@@ -97,3 +97,38 @@ It also includes `Mongoid::Timestamps` for `created_at` / `updated_at`.
 
 `test/models/lab_result_import_test.rb` covers defaults, status validation, and
 each state transition, with one behaviour asserted per test.
+
+## Added the background job that runs the import
+
+A background job (`app/jobs/lab_result_import_job.rb`) drives an upload through its
+import lifecycle, and a thin importer seam (`app/services/lab_result_importer.rb`)
+marks where the parsing/record-creation logic will live.
+
+### How it works
+
+`LabResultImportJob` takes a `LabResultImport` id and:
+
+1. looks the record up and calls `start!` (moving it to `processing`),
+2. delegates the actual work to `LabResultImporter.call(import)`,
+3. calls `complete!` with the counts the importer returns.
+
+Any `StandardError` raised while importing is routed to `fail!`, so a data or
+parsing problem is recorded on the record (the user-facing status) rather than
+silently lost. Errors that are *not* `StandardError` — such as the seam's current
+`NotImplementedError` — are intentionally left to surface loudly, since an
+unbuilt collaborator is a programmer error, not a data error.
+
+### The importer seam
+
+`LabResultImporter.call(import)` currently raises `NotImplementedError`. It is the
+single entry point the job depends on; the real HL7 parsing and find-or-create
+rules for `Patient` / `Assessment` / `Observation` will be built behind it next.
+
+### Tests
+
+No job tests are included yet. With only the seam in place there is no observable
+success or failure behaviour to assert — any test today would either stub the
+importer (coupling to the call structure) or lean on the placeholder's exception
+class. Behavioural tests will be added alongside the real importer: valid file
+content → `completed` with records created and counts recorded; malformed content
+→ `failed` with an `error_message`.
