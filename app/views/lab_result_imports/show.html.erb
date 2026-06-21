@@ -38,8 +38,16 @@
       <dd><%= @import.observations_imported %></dd>
     </div>
     <div>
+      <dt>Observations skipped</dt>
+      <dd><%= @import.observations_skipped %></dd>
+    </div>
+    <div>
       <dt>Uploaded</dt>
       <dd><%= @import.created_at.strftime("%Y-%m-%d %H:%M") %></dd>
     </div>
   </dl>
+
+  <% if @import.skipped_codes.any? %>
+    <p class="import-note">Unrecognised codes: <%= @import.skipped_codes.join(", ") %></p>
+  <% end %>
 </div>

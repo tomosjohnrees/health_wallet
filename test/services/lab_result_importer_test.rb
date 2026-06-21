@@ -37,7 +37,7 @@ class LabResultImporterTest < ActiveSupport::TestCase
   test "stores the observation value and units" do
     import(SINGLE)
     observation = Patient.first.assessments.first.observations.first
-    assert_equal [120.0, "mmHg"], [observation.value, observation.units]
+    assert_equal [ 120.0, "mmHg" ], [ observation.value, observation.units ]
   end
 
   test "reuses an existing patient" do
@@ -56,7 +56,7 @@ class LabResultImporterTest < ActiveSupport::TestCase
     import(SINGLE)
     import("John Doe|1985-03-15|M|REF-2024-001\n8480-6|130|kPa")
     observation = Patient.first.assessments.first.observations.find_by(code: "8480-6")
-    assert_equal [130.0, "kPa"], [observation.value, observation.units]
+    assert_equal [ 130.0, "kPa" ], [ observation.value, observation.units ]
   end
 
   test "does not duplicate an observation on re-import" do
@@ -75,6 +75,36 @@ class LabResultImporterTest < ActiveSupport::TestCase
 
   test "counts the observations imported" do
     assert_equal 3, import(MULTI)[:observations_imported]
+  end
+
+  test "skips observations whose code is not a known LOINC code" do
+    import("John Doe|1985-03-15|M|REF-2024-001\n0000-0|1|x")
+    assert_equal 0, Patient.first.assessments.first.observations.count
+  end
+
+  test "does not count skipped observations" do
+    counts = import("John Doe|1985-03-15|M|REF-2024-001\n0000-0|1|x")
+    assert_equal 0, counts[:observations_imported]
+  end
+
+  test "imports known codes alongside skipped ones" do
+    import("John Doe|1985-03-15|M|REF-2024-001\n0000-0|1|x\n8480-6|120|mmHg")
+    assert_equal %w[8480-6], Patient.first.assessments.first.observations.map(&:code)
+  end
+
+  test "counts the skipped observations" do
+    counts = import("John Doe|1985-03-15|M|REF-2024-001\n0000-0|1|x\n1111-1|2|y")
+    assert_equal 2, counts[:observations_skipped]
+  end
+
+  test "reports the unrecognised codes" do
+    counts = import("John Doe|1985-03-15|M|REF-2024-001\n0000-0|1|x")
+    assert_equal %w[0000-0], counts[:skipped_codes]
+  end
+
+  test "lists each unrecognised code once" do
+    counts = import("John Doe|1985-03-15|M|REF-2024-001\n0000-0|1|x\n0000-0|2|y")
+    assert_equal %w[0000-0], counts[:skipped_codes]
   end
 
   test "raises on invalid content" do

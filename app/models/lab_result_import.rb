@@ -13,6 +13,8 @@ class LabResultImport
   field :patients_imported, type: Integer, default: 0
   field :assessments_imported, type: Integer, default: 0
   field :observations_imported, type: Integer, default: 0
+  field :observations_skipped, type: Integer, default: 0
+  field :skipped_codes, type: Array, default: []
 
   validates :status, inclusion: { in: STATUSES }
   validate :file_must_be_present
@@ -32,13 +34,15 @@ class LabResultImport
     update!(status: "processing", error_message: nil)
   end
 
-  def complete!(patients_imported: 0, assessments_imported: 0, observations_imported: 0)
+  def complete!(patients_imported: 0, assessments_imported: 0, observations_imported: 0, observations_skipped: 0, skipped_codes: [])
     update!(
       status: "completed",
       error_message: nil,
       patients_imported: patients_imported,
       assessments_imported: assessments_imported,
-      observations_imported: observations_imported
+      observations_imported: observations_imported,
+      observations_skipped: observations_skipped,
+      skipped_codes: skipped_codes
     )
   end
 

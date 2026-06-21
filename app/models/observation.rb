@@ -21,6 +21,10 @@ class Observation
 
   embedded_in :assessment
 
+  def self.known_code?(code)
+    LOINC_NAMES.key?(code)
+  end
+
   def name
     LOINC_NAMES[code]
   end

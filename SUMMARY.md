@@ -353,3 +353,35 @@ attribute-name prefix.
   create-without-a-file re-rendering the form with `422`, and show.
 - `test/fixtures/files/sample_hl7.txt` is the upload fixture, exercised via
   `fixture_file_upload`.
+
+## Enforced the LOINC allow-list and reported skipped observations
+
+The spec says observations "should be created **if present in the following
+list**" of LOINC codes. Previously the importer created an observation for any
+code; now it only creates/updates codes it recognises, and reports the ones it
+dropped so the skip is never silent.
+
+### Allow-list
+
+- `Observation.known_code?(code)` is the single membership check, keeping the
+  LOINC table the model already owns (`LOINC_NAMES`) as the source of truth.
+- `LabResultImporter#upsert_observation` returns early for an unknown code, so it
+  is neither stored nor counted as imported. Every stored observation now has a
+  derivable `name`.
+
+### Skip feedback
+
+- `LabResultImport` gains `observations_skipped` (Integer, default `0`) and
+  `skipped_codes` (Array, default `[]`); `complete!` records both.
+- The importer counts every skipped row in `observations_skipped` and collects
+  the **distinct** unrecognised codes in `skipped_codes` (a `Set`), returning
+  both alongside the existing counts.
+- The show page adds an "Observations skipped" tile and, when any were dropped,
+  an "Unrecognised codes: …" note; the index gains a "Skipped" column.
+
+### Tests
+
+- Importer: unknown codes are skipped, not counted, imported alongside known
+  ones, counted in `observations_skipped`, and listed once in `skipped_codes`.
+- Model: `known_code?` recognition, the new defaults, and `complete!` recording
+  `observations_skipped` / `skipped_codes`.

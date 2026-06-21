@@ -8,6 +8,8 @@ class LabResultImporter
     @patients = Set.new
     @assessments = 0
     @observations = 0
+    @skipped = 0
+    @skipped_codes = Set.new
   end
 
   def call
@@ -16,7 +18,9 @@ class LabResultImporter
     {
       patients_imported: @patients.size,
       assessments_imported: @assessments,
-      observations_imported: @observations
+      observations_imported: @observations,
+      observations_skipped: @skipped,
+      skipped_codes: @skipped_codes.to_a
     }
   end
 
@@ -49,6 +53,12 @@ class LabResultImporter
   end
 
   def upsert_observation(assessment, parsed)
+    unless Observation.known_code?(parsed.code)
+      @skipped += 1
+      @skipped_codes << parsed.code
+      return
+    end
+
     @observations += 1
     observation = assessment.observations.find_or_initialize_by(code: parsed.code)
     observation.assign_attributes(value: parsed.value, units: parsed.units)

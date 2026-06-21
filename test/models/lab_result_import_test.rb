@@ -25,6 +25,14 @@ class LabResultImportTest < ActiveSupport::TestCase
     assert_equal 0, build.observations_imported
   end
 
+  test "defaults observations_skipped to zero" do
+    assert_equal 0, build.observations_skipped
+  end
+
+  test "defaults skipped_codes to empty" do
+    assert_equal [], build.skipped_codes
+  end
+
   test "rejects an unknown status" do
     import = LabResultImport.new(status: "bogus")
 
@@ -77,6 +85,22 @@ class LabResultImportTest < ActiveSupport::TestCase
     import.complete!(observations_imported: 12)
 
     assert_equal 12, import.observations_imported
+  end
+
+  test "complete! records observations_skipped" do
+    import = build(status: "processing")
+
+    import.complete!(observations_skipped: 4)
+
+    assert_equal 4, import.observations_skipped
+  end
+
+  test "complete! records skipped_codes" do
+    import = build(status: "processing")
+
+    import.complete!(skipped_codes: %w[0000-0])
+
+    assert_equal %w[0000-0], import.skipped_codes
   end
 
   test "fail! sets status to failed" do

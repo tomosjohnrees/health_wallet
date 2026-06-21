@@ -13,6 +13,7 @@
           <th>Patients</th>
           <th>Assessments</th>
           <th>Observations</th>
+          <th>Skipped</th>
           <th>Uploaded</th>
         </tr>
       </thead>
@@ -24,6 +25,7 @@
             <td><%= import.patients_imported %></td>
             <td><%= import.assessments_imported %></td>
             <td><%= import.observations_imported %></td>
+            <td><%= import.observations_skipped %></td>
             <td><%= import.created_at.strftime("%Y-%m-%d %H:%M") %></td>
           </tr>
         <% end %>
