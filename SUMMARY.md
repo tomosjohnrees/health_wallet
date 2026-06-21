@@ -61,3 +61,39 @@ Two scopes are provided depending on how clean a slate you want:
 `make nuke` is intentionally project-scoped: it runs
 `docker compose down -v --rmi local --remove-orphans` and will **not** touch
 unrelated Docker images or containers on your machine.
+
+## Added a `LabResultImport` model for the lab result upload workflow
+
+A new Mongoid model (`app/models/lab_result_import.rb`) tracks each uploaded HL7
+lab result file through its background import lifecycle, giving the UI a record to
+report status against.
+
+### Fields
+
+| Field | Type | Notes |
+|---|---|---|
+| `original_filename` | String | Name of the uploaded file |
+| `content` | String | Raw file contents to be parsed |
+| `file_format` | String | Defaults to `hl7` |
+| `status` | String | Defaults to `pending`; one of `pending`, `processing`, `completed`, `failed` |
+| `error_message` | String | Reason recorded on failure |
+| `patients_imported` | Integer | Defaults to `0` |
+| `assessments_imported` | Integer | Defaults to `0` |
+| `observations_imported` | Integer | Defaults to `0` |
+
+It also includes `Mongoid::Timestamps` for `created_at` / `updated_at`.
+
+### Behaviour
+
+- `status` is validated for inclusion in `pending`/`processing`/`completed`/`failed`.
+- Generated predicate methods: `pending?`, `processing?`, `completed?`, `failed?`.
+- Status transition methods:
+  - `start!` — moves to `processing` and clears any stale `error_message`.
+  - `complete!(patients_imported:, assessments_imported:, observations_imported:)` —
+    moves to `completed` and records the import counts (each defaulting to `0`).
+  - `fail!(message)` — moves to `failed` and stores the reason.
+
+### Tests
+
+`test/models/lab_result_import_test.rb` covers defaults, status validation, and
+each state transition, with one behaviour asserted per test.
