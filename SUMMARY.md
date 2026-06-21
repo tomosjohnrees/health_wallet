@@ -193,3 +193,66 @@ the seeds, and would have lived a third time in the parser.
 The const is the single source of truth — it is also needed at import time,
 before any record exists, which a database lookup could not provide. Views that
 read `observation.name` are unaffected since it is now a method.
+
+## Implemented the importer and made parsing format-agnostic
+
+The `LabResultImporter` seam (previously `raise NotImplementedError`) was filled
+in, and the parser was reshaped so new file formats can be added without touching
+the importer.
+
+### The importer
+
+`LabResultImporter.call(import)` (`app/services/lab_result_importer.rb`) parses
+the import's `content` and applies the find-or-create/update rules from the task
+spec:
+
+- **Patient** — `find_or_create_by!` on `name` + `dob` + `sex_at_birth`.
+- **Assessment** — `find_or_create_by!` on `reference`, scoped to the patient's
+  `assessments`.
+- **Observation** — `find_or_initialize_by(code:)` on the assessment's embedded
+  observations, then `assign_attributes(value:, units:)`, so an existing code is
+  updated in place rather than duplicated; the assessment is saved once per entry.
+
+It returns `{ patients_imported:, assessments_imported:, observations_imported: }`,
+which the job feeds straight into `complete!`. Patient ids are tracked in a `Set`
+so a patient repeated across entries in one file is counted once. The per-entry
+private method is named `import_assessment` (not `import`) to make clear it
+handles a single parsed entry, not the whole file.
+
+The work is **not** wrapped in a transaction. Parsing/validation runs fully before
+any write (so a malformed file never produces partial data), and every write is
+idempotent by natural key (so a re-upload reconciles cleanly). The dev MongoDB is
+also a standalone node, which cannot run multi-document transactions anyway.
+
+### Format-agnostic parser namespace
+
+Parsers now live under a `LabResultParser` namespace and are resolved by
+convention from `file_format`:
+
+- `app/services/lab_result_parser.rb` owns the **shared contract** — the
+  `Patient` / `Observation` / `Assessment` value-object structs (moved out of the
+  HL7 class), the `ParseError` / `UnsupportedFormat` errors, and a
+  `LabResultParser.resolve(format)` lookup that maps e.g. `"hl7"` →
+  `LabResultParser::Hl7` via `const_get(format.camelize, false)`. The
+  `inherit: false` keeps the lookup scoped to the namespace, and an unknown format
+  raises `UnsupportedFormat` (which the job records as `failed`).
+- `app/services/lab_result_parser/hl7.rb` is the HL7 implementation
+  (renamed from `Hl7Parser` to `LabResultParser::Hl7`), producing the shared
+  structs. Its behaviour and validation are unchanged from the parser section
+  above.
+- `LabResultImporter#parser` is just `LabResultParser.resolve(@import.file_format)`
+  — it carries no per-format knowledge.
+
+**Adding a format is now purely additive:** drop a new
+`app/services/lab_result_parser/<format>.rb` whose `.call(content)` returns the
+shared `Assessment` structs, and set `file_format` accordingly. No registry edit,
+no importer change.
+
+### Tests
+
+- `test/services/lab_result_importer_test.rb` covers record creation,
+  patient/assessment reuse across re-imports, in-place observation update by code,
+  the returned counts, invalid content raising `ParseError`, and an unsupported
+  `file_format` raising `UnsupportedFormat`.
+- The HL7 parser tests moved to `test/services/lab_result_parser/hl7_test.rb`
+  (`LabResultParser::Hl7`), with no change to the scenarios covered.
