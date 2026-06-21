@@ -37,16 +37,16 @@ patients_data = [
 ]
 
 observation_types = [
-  { name: "Blood Pressure (Systolic)", code: "8480-6", units: "mmHg", range: 90..180 },
-  { name: "Blood Pressure (Diastolic)", code: "8462-4", units: "mmHg", range: 60..120 },
-  { name: "Heart Rate", code: "8867-4", units: "bpm", range: 50..120 },
-  { name: "Body Temperature", code: "8310-5", units: "°C", range: 36.0..39.0 },
-  { name: "Respiratory Rate", code: "9279-1", units: "breaths/min", range: 12..25 },
-  { name: "Oxygen Saturation", code: "2708-6", units: "%", range: 92..100 },
-  { name: "Body Weight", code: "29463-7", units: "kg", range: 45..120 },
-  { name: "Body Height", code: "8302-2", units: "cm", range: 150..200 },
-  { name: "Blood Glucose", code: "2339-0", units: "mg/dL", range: 70..200 },
-  { name: "Cholesterol", code: "2093-3", units: "mg/dL", range: 120..280 }
+  { code: "8480-6", units: "mmHg", range: 90..180 },
+  { code: "8462-4", units: "mmHg", range: 60..120 },
+  { code: "8867-4", units: "bpm", range: 50..120 },
+  { code: "8310-5", units: "°C", range: 36.0..39.0 },
+  { code: "9279-1", units: "breaths/min", range: 12..25 },
+  { code: "2708-6", units: "%", range: 92..100 },
+  { code: "29463-7", units: "kg", range: 45..120 },
+  { code: "8302-2", units: "cm", range: 150..200 },
+  { code: "2339-0", units: "mg/dL", range: 70..200 },
+  { code: "2093-3", units: "mg/dL", range: 120..280 }
 ]
 
 patients_data.each do |patient_attrs|
@@ -68,7 +68,6 @@ patients_data.each do |patient_attrs|
       end
 
       assessment.observations.create!(
-        name: obs_type[:name],
         code: obs_type[:code],
         value: value,
         units: obs_type[:units]

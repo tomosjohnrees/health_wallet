@@ -5,14 +5,16 @@ class ObservationTest < ActiveSupport::TestCase
     patient = Patient.create!(name: "Test Patient", dob: Date.today, sex_at_birth: "Male")
     assessment = patient.assessments.create!(date: "2025-01-07", reference: "ASM-TEST-001")
 
-    observation = assessment.observations.create!(
-      name: "Heart Rate",
-      code: "8867-4",
-      value: 72.0,
-      units: "bpm"
-    )
+    observation = assessment.observations.create!(code: "8867-4", value: 72.0, units: "bpm")
 
-    assert_equal "Heart Rate", observation.name
     assert_equal 72.0, observation.value
+  end
+
+  test "derives its name from the LOINC code" do
+    assert_equal "Heart Rate", Observation.new(code: "8867-4").name
+  end
+
+  test "has no name for an unknown code" do
+    assert_nil Observation.new(code: "0000-0").name
   end
 end

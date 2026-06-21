@@ -132,3 +132,64 @@ importer (coupling to the call structure) or lean on the placeholder's exception
 class. Behavioural tests will be added alongside the real importer: valid file
 content → `completed` with records created and counts recorded; malformed content
 → `failed` with an `error_message`.
+
+## Added the HL7 parser
+
+A new service (`app/services/hl7_parser.rb`) turns the simplified HL7 lab-result
+text into plain value objects for the importer to persist. It does **no**
+database work — its single responsibility is format → value objects.
+
+### How it works
+
+`Hl7Parser.call(content)` splits the file into rows and groups them with
+`slice_before`: a four-field row is a patient header and starts a block; the
+three-field rows beneath it are that block's observations. Each block becomes a
+`ParsedAssessment` carrying a `ParsedPatient` and a list of `ParsedObservation`.
+There is no mutable cursor or line bookkeeping — the grouping reads top-down.
+
+### Validation
+
+As it builds value objects the parser also validates the input, raising
+`Hl7Parser::ParseError` on:
+
+- a file that does not start with a patient header,
+- an observation row without exactly `code|result|units`,
+- a non-numeric observation value,
+- an invalid date of birth,
+- an unrecognised sex code.
+
+### Translating the wire format to domain values
+
+Two HL7-specific encodings are normalised into the values the rest of the app
+already uses, so imported records match and display consistently:
+
+- **Date of birth** is parsed into a `Date`.
+- **Sex** is mapped from the HL7 Administrative Sex code to the domain value
+  (`M`→`Male`, `F`→`Female`, `A`→`Ambiguous`, `N`→`Not applicable`, `O`→`Other`,
+  `U`→`Unknown`). This matters because `Patient` is matched on
+  name + dob + `sex_at_birth`; without the mapping an HL7 `"M"` would never match
+  an existing `"Male"` patient and would create a duplicate.
+
+Observation **names are not** the parser's concern — see the model change below.
+
+### Tests
+
+`test/services/hl7_parser_test.rb` covers, one behaviour per test: header/
+observation grouping, field extraction, type coercion, the sex mapping (including
+an unrecognised code), and each validation failure.
+
+## Moved the LOINC code→name mapping onto `Observation`
+
+The observation **name** is a pure function of its LOINC **code**, so storing it
+was duplication — the same mapping lived denormalised on every document, again in
+the seeds, and would have lived a third time in the parser.
+
+- `Observation` now owns the `LOINC_NAMES` table and **derives** `name` from
+  `code` (`app/models/observation.rb`); the stored `name` field was removed.
+- `db/seeds.rb` no longer sets `name` (the now-redundant key was dropped).
+- The parser no longer carries a name on `ParsedObservation`; it produces only
+  `code` / `value` / `units` and leaves naming to the model.
+
+The const is the single source of truth — it is also needed at import time,
+before any record exists, which a database lookup could not provide. Views that
+read `observation.name` are unaffected since it is now a method.
