@@ -25,4 +25,12 @@ class ObservationTest < ActiveSupport::TestCase
   test "does not recognise an unknown code" do
     assert_not Observation.known_code?("0000-0")
   end
+
+  test "rejects an unknown LOINC code" do
+    assert_not Observation.new(code: "0000-0", value: 1.0).valid?
+  end
+
+  test "requires a value" do
+    assert_not Observation.new(code: "8867-4").valid?
+  end
 end

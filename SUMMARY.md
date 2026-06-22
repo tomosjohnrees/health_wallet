@@ -436,3 +436,59 @@ regression if reintroduced.
 - `test/application_system_test_case.rb` points Selenium at `/usr/bin/chromium`
   and adds `--no-sandbox`, `--disable-dev-shm-usage`, and `--disable-gpu`, which
   headless Chrome needs to run as root inside the container.
+
+## Backstopped the parser's invariants with model validations
+
+The HL7 parser enforced rules (valid dob, known sex code, numeric value) and the
+importer enforced the LOINC allow-list, but the **models** themselves accepted
+anything. A record created outside the import path — seeds, the console, a future
+controller, the assessment edit form — could persist data the parser would have
+rejected. The domain invariants now live on the models too, so the parser/importer
+checks are a first line of defence rather than the only one.
+
+### `Observation`
+
+```ruby
+validates :code, inclusion: { in: LOINC_NAMES.keys }
+validates :value, presence: true, numericality: true
+```
+
+The allow-list the importer already consults (`LOINC_NAMES`) is now also the
+model's own rule, so an unknown code cannot be stored by any path. The importer is
+unchanged: it still pre-filters with `known_code?` and *skips + reports* unknown
+codes, so the validation never fires during a normal import — it only guards the
+other paths. `value` must be a real number, mirroring the parser's `Float()` coercion.
+
+### `Patient`
+
+```ruby
+SEXES_AT_BIRTH = [ "Male", "Female", "Ambiguous", "Not applicable", "Other", "Unknown" ].freeze
+validates :name, presence: true
+validates :dob, presence: true
+validates :sex_at_birth, inclusion: { in: SEXES_AT_BIRTH }
+```
+
+`Patient` now owns the canonical set of valid `sex_at_birth` **values**, while the
+HL7 code→value mapping (`"M" => "Male"`) stays in the parser as a format-specific
+encoding detail. If the two ever drift apart, the inclusion validation is what
+catches it.
+
+### `Assessment`
+
+```ruby
+validates :patient, presence: true
+validates :reference, presence: true
+```
+
+`reference` is the natural key the importer dedupes on
+(`find_or_create_by(reference:)`) and every assessment has an owning patient; both
+were previously undefended. `date` is intentionally **not** validated — the HL7
+parser never sets it, so requiring it would break imports.
+
+### Tests
+
+Each model test file gains one-behaviour-per-test coverage for the new
+validations: a missing name / dob and an unknown sex on `Patient`; an unknown
+LOINC code and a missing value on `Observation`; a missing patient and a missing
+reference on `Assessment`. The full suite (85 tests) and RuboCop stay green; seeds
+and existing flows already used valid values, so nothing regressed.

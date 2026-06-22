@@ -9,4 +9,7 @@ class Assessment
 
   embeds_many :observations
   accepts_nested_attributes_for :observations
+
+  validates :patient, presence: true
+  validates :reference, presence: true
 end

@@ -19,4 +19,16 @@ class PatientTest < ActiveSupport::TestCase
 
     assert_equal 2, patient.assessments.count
   end
+
+  test "requires a name" do
+    assert_not Patient.new(dob: Date.new(1990, 1, 15), sex_at_birth: "Male").valid?
+  end
+
+  test "requires a date of birth" do
+    assert_not Patient.new(name: "John Doe", sex_at_birth: "Male").valid?
+  end
+
+  test "rejects an unknown sex at birth" do
+    assert_not Patient.new(name: "John Doe", dob: Date.new(1990, 1, 15), sex_at_birth: "X").valid?
+  end
 end

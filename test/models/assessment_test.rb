@@ -15,4 +15,13 @@ class AssessmentTest < ActiveSupport::TestCase
 
     assert_equal patient, assessment.patient
   end
+
+  test "requires a patient" do
+    assert_not Assessment.new(reference: "ASM-TEST-001").valid?
+  end
+
+  test "requires a reference" do
+    patient = Patient.create!(name: "Test Patient", dob: Date.today, sex_at_birth: "Male")
+    assert_not patient.assessments.build(date: "2025-01-07").valid?
+  end
 end

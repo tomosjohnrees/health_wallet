@@ -21,6 +21,9 @@ class Observation
 
   embedded_in :assessment
 
+  validates :code, inclusion: { in: LOINC_NAMES.keys }
+  validates :value, presence: true, numericality: true
+
   def self.known_code?(code)
     LOINC_NAMES.key?(code)
   end
