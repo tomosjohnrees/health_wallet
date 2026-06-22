@@ -14,7 +14,9 @@ RUN apt-get update -qq && \
     pkg-config \
     curl \
     libvips \
-    sqlite3 && \
+    sqlite3 \
+    chromium \
+    chromium-driver && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # Install bundler

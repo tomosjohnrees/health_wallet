@@ -1,0 +1,25 @@
+<div class="imports-container">
+  <div class="imports-header">
+    <%= link_to "← Back to Imports", lab_result_imports_path, class: "back-link" %>
+  </div>
+
+  <h1>Upload Lab Results</h1>
+  <p class="imports-intro">Upload a lab result file in the simplified HL7 text format. The file is parsed in the background and the results appear on the matching patient assessments.</p>
+
+  <% if @import.errors.any? %>
+    <div class="imports-errors">
+      <% @import.errors.full_messages.each do |message| %>
+        <p><%= message %></p>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%= form_with url: lab_result_imports_path, method: :post, multipart: true, class: "imports-form" do %>
+    <div class="form-field">
+      <%= label_tag :file, "Lab result file" %>
+      <%= file_field_tag :file, accept: ".txt,.hl7,text/plain" %>
+    </div>
+
+    <%= submit_tag "Upload", class: "imports-button" %>
+  <% end %>
+</div>
